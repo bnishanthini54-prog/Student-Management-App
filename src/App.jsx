@@ -1,6 +1,9 @@
 
 import { useState, useEffect } from 'react'
+import axios from 'axios'
 import './App.css'
+
+const API_URL = 'http://localhost:5000/api/students'
 
 function App() {
   const departments = [
@@ -24,13 +27,7 @@ function App() {
     'Computer and Communication Engineering'
   ]
 
-  const [students, setStudents] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('students')) || []
-    } catch {
-      return []
-    }
-  })
+  const [students, setStudents] = useState([])
 
   const [form, setForm] = useState({
     name: '',
@@ -44,9 +41,20 @@ function App() {
   const [search, setSearch] = useState('')
   const [editId, setEditId] = useState(null)
 
+  // Get students from MySQL through backend API
+  const fetchStudents = async () => {
+    try {
+      const response = await axios.get(API_URL)
+      setStudents(response.data)
+    } catch (error) {
+      console.error('Error fetching students:', error)
+      alert('Unable to load students. Please check the backend server.')
+    }
+  }
+
   useEffect(() => {
-    localStorage.setItem('students', JSON.stringify(students))
-  }, [students])
+    fetchStudents()
+  }, [])
 
   const resetForm = () => {
     setForm({
@@ -67,7 +75,8 @@ function App() {
     })
   }
 
-  const handleSubmit = (e) => {
+  // Register or update student through API
+  const handleSubmit = async (e) => {
     e.preventDefault()
 
     const duplicate = students.some(
@@ -82,26 +91,30 @@ function App() {
       return
     }
 
-    if (editId) {
-      setStudents(students.map(student =>
-        student.id === editId
-          ? { ...form, id: editId, registerNo: form.registerNo.trim() }
-          : student
-      ))
-
-      alert('Student details updated successfully!')
-    } else {
-      const newStudent = {
-        ...form,
-        id: Date.now(),
-        registerNo: form.registerNo.trim()
-      }
-
-      setStudents([...students, newStudent])
-      alert('Student registered successfully!')
+    const studentData = {
+      ...form,
+      registerNo: form.registerNo.trim()
     }
 
-    resetForm()
+    try {
+      if (editId !== null) {
+        await axios.put(`${API_URL}/${editId}`, studentData)
+        alert('Student details updated successfully!')
+      } else {
+        await axios.post(API_URL, studentData)
+        alert('Student registered successfully!')
+      }
+
+      await fetchStudents()
+      resetForm()
+
+    } catch (error) {
+      console.error('Error saving student:', error)
+      alert(
+        error.response?.data?.message ||
+        'Unable to save student. Please check the backend.'
+      )
+    }
   }
 
   const handleEdit = (student) => {
@@ -122,15 +135,23 @@ function App() {
     })
   }
 
-  const handleDelete = (id) => {
+  // Delete student through API
+  const handleDelete = async (id) => {
     if (window.confirm('Are you sure you want to delete this student?')) {
-      setStudents(students.filter(student => student.id !== id))
+      try {
+        await axios.delete(`${API_URL}/${id}`)
 
-      if (editId === id) {
-        resetForm()
+        if (editId === id) {
+          resetForm()
+        }
+
+        await fetchStudents()
+        alert('Student deleted successfully!')
+
+      } catch (error) {
+        console.error('Error deleting student:', error)
+        alert('Unable to delete student. Please try again.')
       }
-
-      alert('Student deleted successfully!')
     }
   }
 
@@ -203,7 +224,7 @@ function App() {
           <div className="section-heading">
             <div>
               <h2>
-                {editId ? 'Edit Student Details' : 'Student Registration'}
+                {editId !== null ? 'Edit Student Details' : 'Student Registration'}
               </h2>
               <p>Enter the student information below.</p>
             </div>
@@ -307,10 +328,10 @@ function App() {
             <div className="form-actions">
 
               <button type="submit" className="primary-btn">
-                {editId ? 'Update Student' : '+ Register Student'}
+                {editId !== null ? 'Update Student' : '+ Register Student'}
               </button>
 
-              {editId && (
+              {editId !== null && (
                 <button
                   type="button"
                   className="cancel-btn"
