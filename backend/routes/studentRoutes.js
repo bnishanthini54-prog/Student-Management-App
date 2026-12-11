@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 const db = require("../db");
@@ -16,7 +17,7 @@ router.post("/", (req, res) => {
         phone
     } = req.body;
 
-    // Validate required fields before running SQL
+    // Validate required fields
     if (!name || !registerNo || !email || !department || !year || !phone) {
         return res.status(400).json({
             message: "All fields including registerNo are required",
@@ -43,6 +44,7 @@ router.post("/", (req, res) => {
             }
 
             console.log("Student registered successfully!");
+
             res.status(201).json({
                 message: "Student registered successfully!",
                 studentId: result.insertId
@@ -67,7 +69,43 @@ router.get("/", (req, res) => {
     });
 });
 
-// API 3: Update student details
+// API 3: Search students
+router.get("/search", (req, res) => {
+    const { keyword } = req.query;
+
+    if (!keyword || !keyword.trim()) {
+        return res.status(400).json({
+            message: "Please enter a search keyword"
+        });
+    }
+
+    const searchValue = `%${keyword.trim()}%`;
+
+    const sql = `
+        SELECT * FROM students
+        WHERE name LIKE ?
+        OR registerNo LIKE ?
+        OR email LIKE ?
+        OR department LIKE ?
+    `;
+
+    db.query(
+        sql,
+        [searchValue, searchValue, searchValue, searchValue],
+        (err, result) => {
+            if (err) {
+                return res.status(500).json({
+                    message: "Student search failed",
+                    error: err.message
+                });
+            }
+
+            res.json(result);
+        }
+    );
+});
+
+// API 4: Update student details
 router.put("/:id", (req, res) => {
     const {
         name,
@@ -79,6 +117,13 @@ router.put("/:id", (req, res) => {
     } = req.body;
 
     const { id } = req.params;
+
+    // Validate required fields
+    if (!name || !registerNo || !email || !department || !year || !phone) {
+        return res.status(400).json({
+            message: "All fields are required"
+        });
+    }
 
     const sql = `
         UPDATE students
@@ -111,9 +156,10 @@ router.put("/:id", (req, res) => {
     );
 });
 
-// API 4: Delete student
+// API 5: Delete student
 router.delete("/:id", (req, res) => {
     const { id } = req.params;
+
     const sql = "DELETE FROM students WHERE id = ?";
 
     db.query(sql, [id], (err, result) => {
