@@ -2,9 +2,7 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
 import './App.css'
-
-const API_URL = 'http://localhost:5000/api/students'
-
+const API_URL = 'https://onrender.com'
 function App() {
   const departments = [
     'Computer Science Engineering',
